@@ -4,7 +4,18 @@ export class SoloLatino2 extends SourceBase {
     super();
     this.name = "sololatino2";
     this.baseUrl = "https://sololatino.net/";
+    this.cookies = "";
   }
+
+  /*async getCookies() {
+    if(this.cookies == ""){
+      this.cookies = await window.cfic(window.dec(), navigator.userAgent)
+    }
+    if(this.cookies.indexOf("cf_c") == -1){
+      throw Error("No se pudo obtener el cookie necesaria");
+    }
+    return this.cookies;
+  }*/
 
   parseCards(posts) {
     const seccion = [];
@@ -288,7 +299,7 @@ export class SoloLatino2 extends SourceBase {
         );
         for (let i = 0; i < linkpage.length; i++) {
           try {
-            const nurl = JSON.parse(await window.fGet(`https://sololatino.net/api/player-url/${linkpage[i][2]}/${linkpage[i][1]}`, { Referer: this.baseUrl }));
+            const nurl = JSON.parse(await window.fGet(`https://sololatino.net/api/player-url/${linkpage[i][2]}/${linkpage[i][1]}`, { Referer: this.baseUrl, Cookies: await this.getCookies()}));
             result = await window.fGet(nurl.url, { Referer: this.baseUrl })
             links = links.concat(await this.parseLinks(result, nurl.url));
           } catch (e) {}
@@ -299,8 +310,14 @@ export class SoloLatino2 extends SourceBase {
         linkpage = window.getAllMatches(/data-player-token="(.+?)"/gm, result);
         for (let i = 0; i < linkpage.length; i++) {
           try {
-            const [header, data] = generarHeaders(linkpage[i][1]);
-            const nurl = JSON.parse(await window.fPost("https://sololatino.net/api/player-url", header, data));            
+            //const [header, data] = generarHeaders(linkpage[i][1]);
+            //const cookies = await this.getCookies();
+            //const cft = window.getFirstMatch(/XSRF-TOKEN=(\S+?);/gm, cookies);
+            const nurl = JSON.parse(await window.fPost("https://sololatino.net/api/player-url", {
+              "Accept": "application/json",
+              "Content-Type": "application/json",
+              "Origin": "https://sololatino.net",
+              "User-Agent": navigator.userAgent}, {t:linkpage[i][1]}));            
             result = await window.fGet(nurl.url, { Referer: this.baseUrl });
             links = links.concat(await this.parseLinks(result, nurl.url));
           } catch (e) {}
@@ -398,15 +415,14 @@ export class SoloLatino2 extends SourceBase {
     let jslinks = getFirstMatch(/dataLink = (\[.+?\]);/gm, htmlContent);
     if (jslinks) {
       let items = JSON.parse(jslinks);
-      const data = parsePowData(htmlContent);
-      const aesKey = await solvePoWAndGetAesKey(data);
-
+      const LINK_CHALLENGE = window.getFirstMatch(/LINK_CHALLENGE = '(.+?)'/gm, htmlContent);
+      const keyBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(LINK_CHALLENGE + '6d07665b9850a0db')).then(hash => new Uint8Array(hash));
       for (let i = 0; i < items.length; i++) {
         let lang = items[i]["video_language"];
         for (let j = 0; j < items[i]["sortedEmbeds"].length; j++) {
           if (items[i]["sortedEmbeds"][j]["link"].indexOf("http") == -1)
             if (items[i]["sortedEmbeds"][j]["link"].indexOf(".") == -1) {
-              const decrypted = await decryptSingleAES(items[i]["sortedEmbeds"][j]["link"], aesKey);
+              const decrypted = await dod(items[i]["sortedEmbeds"][j]["link"], keyBytes);
               links.push(
                 decrypted + "||info_" + lang,
               );
@@ -430,6 +446,7 @@ export class SoloLatino2 extends SourceBase {
           "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
           "Origin": baseURL,
         }, `a=1&tok=${t}&rt=${rt}&tk=`));
+
       const tk = _qh((rt||'')+'|clk|'+_qc);
       for(let key in Object.keys(link_p["langs_s"])){
         const keyname = Object.keys(link_p["langs_s"])[key];
@@ -441,6 +458,21 @@ export class SoloLatino2 extends SourceBase {
     return links;
   }
 }
+
+async function dod(link, keyBytes) {
+    if (typeof link !== "string" || !link) return null;
+    try {
+        const raw = Uint8Array.from(atob(link), c => c.charCodeAt(0));
+        const iv = raw.slice(0, 16);
+        const ciphertext = raw.slice(16);
+        const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-CBC" }, false, ["decrypt"]);
+        const decrypted = await crypto.subtle.decrypt({ name: "AES-CBC", iv }, key, ciphertext);
+        return new TextDecoder().decode(decrypted).replace(/`/g, "").trim();
+    } catch {
+        return null;
+    }
+}
+
 function dcl_old(el) {
   const bytes = CryptoJS.AES.decrypt(el, "Ak7qrvvH4WKYxV2OgaeHAEg2a5eh16vE");
   const dclk = bytes.toString(CryptoJS.enc.Utf8);
