@@ -77,6 +77,10 @@ window.fRGet = async function (url, header = {}) {
     return await mFetch(window.serverHost + "rget/" + enc(url) + "/" + enc(JSON.stringify(header)));  
 }
 
+window.cfic = async function (url, ua) {
+    return await mFetch(window.serverHost + "cfic/" + enc(url) + "/" + enc(ua));  
+}
+
 window.singleMatch = function (regex, string) {
     var match = regex.exec(string);
     return match ? match[1] : null;

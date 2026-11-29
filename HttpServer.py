@@ -10,6 +10,17 @@ import traceback
 import re, subprocess, platform
 from urllib.error import HTTPError
 import sys
+import time
+import multiprocessing
+import queue
+import threading
+hayWebView = False
+try:
+    import webview
+    hayWebView = True
+except:
+    print("Continuando sin webview (necesario para algunos sitios) para instalarlo usa el comando")
+    print("pip install pywebview")
 
 thread = None
 server = None
@@ -113,6 +124,11 @@ class handler(SimpleHTTPRequestHandler):
             if path[1] == "rget":
                 self.return_response(200, getRedirectGet(path))
                 return
+
+            if (path[1] == "cfic") and hayWebView:
+                self.return_response(200, getCfiC(path))
+                return
+
 
             if path[1] == "view":
                 if "/cache/" in decode(path[2]):
@@ -285,6 +301,59 @@ class handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(message)
 
+
+def ejecutar_webview(URL_PAGINA, USER_AGENT, resultado):
+    datos = {
+        "cookies": "",
+        "user_agent": "",
+        "listo": False
+    }
+
+    ventana = webview.create_window(
+        title="Verificación de acceso",
+        url=URL_PAGINA,
+        width=900,
+        height=650
+    )
+
+    def verificar():
+        while not datos["listo"]:
+            try:
+                cookies_objs = ventana.get_cookies()
+
+                pares = []
+
+                for cookie_dict in cookies_objs:
+                    for nombre, morsel in cookie_dict.items():
+                        pares.append(f"{nombre}={morsel.value}")
+
+                if pares:
+                    datos["cookies"] = "; ".join(pares)
+                    datos["user_agent"] = ventana.evaluate_js(
+                        "navigator.userAgent"
+                    )
+                    datos["listo"] = True
+
+                    resultado.put(datos)
+                    ventana.destroy()
+                    break
+
+            except Exception:
+                pass
+
+            time.sleep(1)
+
+    threading.Thread(
+        target=verificar,
+        daemon=True
+    ).start()
+
+    # Este proceso ejecuta pywebview desde su propio hilo principal.
+    webview.start(
+        private_mode=True,
+        user_agent=USER_AGENT
+    )
+
 def decode(input):
     return base64.b64decode(input.replace("_", "/").encode("utf-8")).decode("utf-8")
 
@@ -295,6 +364,31 @@ def encode(input):
 
 def getResponseGet(path=[]):
     return decode_response(getGet(path))
+
+def getCfiC(path):
+    url = decode(path[2])
+    user_agent = decode(path[3])
+    ctx = multiprocessing.get_context("spawn")
+    resultado = ctx.Queue()
+    proceso = ctx.Process(
+        target=ejecutar_webview,
+        args=(url, user_agent, resultado)
+    )
+    proceso.start()
+    try:
+        datos = resultado.get(timeout=15)
+        return datos["cookies"]
+    except queue.Empty:
+        return json.dumps({
+            "error": "Tiempo de espera agotado"
+        })
+    
+    finally:
+        if proceso.is_alive():
+            proceso.terminate()
+
+        proceso.join(timeout=5)
+        resultado.close()
 
 def getFile(url, headers = {}, server=None):
     rcode = 200
@@ -674,10 +768,6 @@ def download_file(url, filename):
     request.urlretrieve(url, filename)
 
 server = None
-if len(sys.argv) == 2 and sys.argv[1] == "r": #enable remote
-    server = ThreadingSimpleServer(("", 8080), handler)
-else:
-    server = ThreadingSimpleServer(("127.0.0.1", 8080), handler)
 
 def sf(path):
     web_path = path
@@ -739,6 +829,14 @@ def abrir_video_con_reproductor(ruta_o_url):
         print("Sistema operativo no compatible.")
 
 def main(page="http://127.0.0.1:8080/main.html", path="./www", openwb=True):
+
+    global server
+
+    if len(sys.argv) == 2 and sys.argv[1] == "r": #enable remote
+        server = ThreadingSimpleServer(("", 8080), handler)
+    else:
+        server = ThreadingSimpleServer(("127.0.0.1", 8080), handler)
+
     if os.path.exists(cachedir):
         shutil.rmtree(cachedir)
     os.makedirs(cachedir)
