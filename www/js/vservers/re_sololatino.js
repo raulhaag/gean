@@ -164,7 +164,7 @@ export class SL2_Direct extends VideoServer {
           Origin: origin },
           `a=click&tok=${dwvaluse[2]}&ts=1&rt=${dwvaluse[3]}&tk=${dwvaluse[4]}`,
         );
-      console.log(ck_p);
+      //console.log(ck_p);
       const link_p = JSON.parse(
         await window.fPost(
           origin + "/s.php",
@@ -179,7 +179,8 @@ export class SL2_Direct extends VideoServer {
         link = await window.fRGet("https://player.pelisserieshoy.com" + link_p["u"],
           {
             "Accept": "video/webm,video/ogg,video/*;q=0.9,application/ogg;q=0.7,audio/*;q=0.6,*/*;q=0.5",
-            "Referer": oWeb
+            "Referer": oWeb,
+            "Origin": "https://player.pelisserieshoy.com"
           }
         );
         after({video: link})
