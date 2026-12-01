@@ -24,8 +24,6 @@ window.resumes = {};
 
 window.progress = {};
 
-getSource("sololatino2").basicHeaders["User-Agent"] = "new";
-
 let stopPropagationForKeys = (event) => {
   if (event != null) {
     event.stopPropagation();
