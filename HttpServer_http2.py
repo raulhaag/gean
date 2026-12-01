@@ -1,12 +1,16 @@
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from socketserver import ThreadingMixIn
 import socket, ssl, contextlib, base64, os, json, time, shutil
-import httpx  # Instalar con: pip install "httpx[http2]"
+try:
+    import httpx
+except ImportError:
+    httpx = None
 from threading import Thread
 from zipfile import ZipFile
 from urllib import parse
 import traceback
 import re, subprocess, platform
+import gzip, zlib
 import sys
 import time
 import multiprocessing
@@ -39,12 +43,43 @@ last_m3u8_headers = ""
 
 # Cliente HTTP saliente: negocia HTTP/2 cuando el servidor remoto lo soporta
 # y cae automáticamente a HTTP/1.1 cuando no está disponible.
-HTTP_CLIENT = httpx.Client(
-    http2=True,
-    verify=False,  # Conserva el comportamiento previo de urllib en este proyecto.
-    follow_redirects=True,
-    timeout=httpx.Timeout(30.0, connect=15.0),
-)
+HTTP_CLIENT = None
+
+def check_httpx_dependencies():
+    """Comprueba httpx y su dependencia h2 antes de iniciar el servidor."""
+    global httpx, HTTP_CLIENT
+
+    install_command = f'"{sys.executable}" -m pip install "httpx[http2]"'
+
+    if httpx is None:
+        print("ERROR: No está instalado el módulo 'httpx'.")
+        print("Para instalarlo, ejecuta:")
+        print(f"  {install_command}")
+        return False
+
+    try:
+        import h2  # Necesario para negociar HTTP/2 con httpx.
+    except ImportError:
+        print("ERROR: Está instalado 'httpx', pero falta la dependencia 'h2' para HTTP/2.")
+        print("Para instalarla (y asegurar el soporte HTTP/2), ejecuta:")
+        print(f"  {install_command}")
+        return False
+
+    try:
+        HTTP_CLIENT = httpx.Client(
+            http2=True,
+            verify=False,  # Conserva el comportamiento previo de urllib en este proyecto.
+            follow_redirects=True,
+            timeout=httpx.Timeout(30.0, connect=15.0),
+        )
+    except Exception as e:
+        print(f"ERROR al inicializar el cliente HTTP: {e}")
+        print("Comprueba la instalación ejecutando:")
+        print(f"  {install_command}")
+        return False
+
+    print(f"HTTPX {httpx.__version__} disponible; soporte HTTP/2 habilitado.")
+    return True
 
 class HTTPXRequest:
     def __init__(self, url, data=None, headers=None, method=None):
@@ -158,19 +193,40 @@ def extract_charset(content_type_header):
     return None
 
 def decode_response(response):
-    """Decodifica el cuerpo de una respuesta HTTP usando su charset real."""
+    """Descomprime y decodifica una respuesta HTTP respetando sus headers."""
     raw_data = response.read()
+    content_encoding = (response.headers.get('Content-Encoding', '') or '').lower()
+
+    # HTTPXResponse usa iter_raw(), por lo que aquí debemos descomprimir
+    # explícitamente antes de intentar interpretar el cuerpo como texto.
+    try:
+        encodings = [e.strip() for e in content_encoding.split(',') if e.strip()]
+        for encoding in reversed(encodings):
+            if encoding in ('gzip', 'x-gzip'):
+                raw_data = gzip.decompress(raw_data)
+            elif encoding == 'deflate':
+                try:
+                    raw_data = zlib.decompress(raw_data)
+                except zlib.error:
+                    raw_data = zlib.decompress(raw_data, -zlib.MAX_WBITS)
+            elif encoding == 'br':
+                try:
+                    import brotli
+                    raw_data = brotli.decompress(raw_data)
+                except ImportError:
+                    raise RuntimeError(
+                        'La respuesta usa Brotli; instala la dependencia con: pip install brotli'
+                    )
+    except (OSError, zlib.error) as exc:
+        raise ValueError(f'No se pudo descomprimir la respuesta HTTP ({content_encoding}): {exc}') from exc
+
     content_type = response.headers.get('Content-Type', '')
     charset = extract_charset(content_type)
-    
     if charset:
         try:
             return raw_data.decode(charset)
         except (LookupError, UnicodeDecodeError):
-            # El charset no es válido o la decodificación falla
             pass
-    
-    # Fallback: UTF-8 con reemplazo (nunca lanza excepción)
     return raw_data.decode('utf-8', errors='replace')
 
 class handler(SimpleHTTPRequestHandler):
@@ -371,15 +427,19 @@ class handler(SimpleHTTPRequestHandler):
 
     def return_response_whit_headers(self, code, message):
         content = decode_response(message)
+        body = content.encode("utf-8")
         self.send_response(code)
         for header in message.headers._headers:
-            if header[0].lower() == "set-cookie":
+            name = header[0].lower()
+            if name == "set-cookie":
                 self.send_header("gean_" + header[0], header[1])
-            if "content" in header[0].lower():
-                self.send_header(header[0], header[1])
-        self.send_header("Content-type", "text/html; charset=utf-8")   # ← añadido charset
+            elif name == "content-type":
+                self.send_header(header[0], "text/html; charset=utf-8")
+        # El cuerpo ya está descomprimido y recodificado como UTF-8:
+        # no reenviar Content-Encoding ni el Content-Length del origen.
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(bytes(content, "utf8"))
+        self.wfile.write(body)
 
     def return_response_file(self, code, message):
         self.send_response(code)
@@ -788,7 +848,7 @@ def getCurrentVersion():
             "https://github.com/raulhaag/gean/blob/master/version"
         )            
         regex = r"\"rawLines\":\[\"(.+?)\"\]"
-        data = httpx_urlopen(req).read().decode("utf-8").strip()
+        data = decode_response(httpx_urlopen(req)).strip()
         re.findall(regex, data, re.MULTILINE)
         r_version = re.findall(regex, data, re.MULTILINE)[0].split(".")
     except Exception as e:
@@ -799,7 +859,7 @@ def getCurrentVersion():
             req = HTTPXRequest(
                     "https://raw.githubusercontent.com/raulhaag/gean/master/version"
                 )
-            r_version = httpx_urlopen(req).read().decode("utf-8").strip().split(".")
+            r_version = decode_response(httpx_urlopen(req)).strip().split(".")
         except Exception as e:
             print(e)
             return None
@@ -906,6 +966,10 @@ def abrir_video_con_reproductor(ruta_o_url):
 def main(page="http://127.0.0.1:8080/main.html", path="./www", openwb=True):
 
     global server
+
+    # Verificar dependencias antes de abrir puertos, actualizar o iniciar el servidor.
+    if not check_httpx_dependencies():
+        return
 
     if len(sys.argv) == 2 and sys.argv[1] == "r": #enable remote
         server = ThreadingSimpleServer(("", 8080), handler)
