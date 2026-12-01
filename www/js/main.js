@@ -21,8 +21,6 @@ let reload = false;
 window.progress = {};
 window.currentVideoPath = null;
 
-getSource("sololatino2").basicHeaders["User-Agent"] = "new";
-
 document.addEventListener("DOMContentLoaded", function () {
   let tvMode = localStorage.getItem("modotv");
   if (tvMode != null && tvMode) {

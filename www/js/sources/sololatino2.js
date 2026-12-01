@@ -5,7 +5,6 @@ export class SoloLatino2 extends SourceBase {
     this.name = "sololatino2";
     this.baseUrl = "https://sololatino.net/";
     this.cookies = "";
-    this.basicHeaders = {"User-Agent": navigator.userAgent, Host:"sololatino.net", "Conection": "keep-alive"}
   }
 
   /*async getCookies() {
@@ -111,7 +110,7 @@ export class SoloLatino2 extends SourceBase {
           "/getMore/" +
           window.enc(web.split("?")[0] + "?page=" + (page + 1)),
       });
-      const data = await window.fGet(web, this.basicHeaders);
+      const data = await window.fGet(web);
       const doc = new DOMParser().parseFromString(data, "text/html");
       const posts = doc.getElementsByClassName("card");
       const seccion = this.parseCards(posts);
@@ -124,7 +123,7 @@ export class SoloLatino2 extends SourceBase {
   }
 
   async getFrontPage(after, onError) {
-    const sourceBase = await window.fGet(this.baseUrl, this.basicHeaders);
+    const sourceBase = await window.fGet(this.baseUrl, {});
     const doc = new DOMParser().parseFromString(sourceBase, "text/html");
     const secciones = doc.getElementsByTagName("section");
     const out = {};
@@ -172,7 +171,7 @@ export class SoloLatino2 extends SourceBase {
   async getSearch(after, onError, query) {
     try {
       const data = await window.fGet(
-        "https://sololatino.net/api/search/suggest?q=" + query, {Accept: "*/*", Referer: "https://sololatino.net", "User-Agent": this.basicHeaders["User-Agent"]}
+        "https://sololatino.net/api/search/suggest?q=" + query, {Accept: "*/*", Referer: "https://sololatino.net"}
       );
       const doc = JSON.parse(data);
       if (doc.length == 0) {
@@ -264,7 +263,7 @@ export class SoloLatino2 extends SourceBase {
 
   async getDescription(after, onError, path) {
     try {
-      const sourceBase = await window.fGet(window.dec(path), this.basicHeaders);
+      const sourceBase = await window.fGet(window.dec(path), {});
       const doc = new DOMParser().parseFromString(sourceBase, "text/html");
       if (doc.getElementsByClassName("badge-movie").length > 0) {
         after(this.parseMovieDescription(doc, path));
@@ -280,7 +279,7 @@ export class SoloLatino2 extends SourceBase {
 
   async getLinks(after, onError, path) {
     try {
-      let result = await window.fGet(dec(path), this.basicHeaders);
+      let result = await window.fGet(dec(path));
       let linkpage = window.getAllMatches(
               /data-server-url="([^"]+)/gm,
               result,
@@ -318,7 +317,7 @@ export class SoloLatino2 extends SourceBase {
               "Accept": "application/json",
               "Content-Type": "application/json",
               "Origin": "https://sololatino.net",
-              "User-Agent": this.basicHeaders["User-Agent"]}, {t:linkpage[i][1]}));            
+              "User-Agent": navigator.userAgent}, {t:linkpage[i][1]}));            
             result = await window.fGet(nurl.url, { Referer: this.baseUrl });
             links = links.concat(await this.parseLinks(result, nurl.url));
           } catch (e) {}
@@ -443,7 +442,7 @@ export class SoloLatino2 extends SourceBase {
       const rt = extractRt(htmlContent);
       const _qc = window.getFirstMatch(/var _qc="(.+?)"/gm, htmlContent);
       const link_p = JSON.parse(await window.fPost(baseURL + "/s.php", 
-        { "User-Agent": this.basicHeaders["User-Agent"],
+        { "User-Agent": navigator.userAgent,
           "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
           "Origin": baseURL,
         }, `a=1&tok=${t}&rt=${rt}&tk=`));
