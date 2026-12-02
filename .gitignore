@@ -1,4 +1,6 @@
 env/*
+build/*
+dist/*
 *.pyc
 *.mp4
 www/output.zip
@@ -13,3 +15,5 @@ temp/*
 www/js/vservers/vidgd.js
 cport/*
 *.exe
+*.bak
+*.spec

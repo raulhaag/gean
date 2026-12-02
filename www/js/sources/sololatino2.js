@@ -299,7 +299,7 @@ export class SoloLatino2 extends SourceBase {
         );
         for (let i = 0; i < linkpage.length; i++) {
           try {
-            const nurl = JSON.parse(await window.fGet(`https://sololatino.net/api/player-url/${linkpage[i][2]}/${linkpage[i][1]}`, { Referer: this.baseUrl, Cookies: await this.getCookies()}));
+            const nurl = JSON.parse(await window.fGet(`https://sololatino.net/api/player-url/${linkpage[i][2]}/${linkpage[i][1]}`, { Referer: this.baseUrl, Cookies: await this.getCookies(),}));
             result = await window.fGet(nurl.url, { Referer: this.baseUrl })
             links = links.concat(await this.parseLinks(result, nurl.url));
           } catch (e) {}
@@ -317,6 +317,7 @@ export class SoloLatino2 extends SourceBase {
               "Accept": "application/json",
               "Content-Type": "application/json",
               "Origin": "https://sololatino.net",
+              "Accept-Language": "en-US",
               "User-Agent": navigator.userAgent}, {t:linkpage[i][1]}));            
             result = await window.fGet(nurl.url, { Referer: this.baseUrl });
             links = links.concat(await this.parseLinks(result, nurl.url));
