@@ -110,7 +110,7 @@ export class SoloLatino2 extends SourceBase {
           "/getMore/" +
           window.enc(web.split("?")[0] + "?page=" + (page + 1)),
       });
-      const data = await window.fGet(web);
+      const data = await window.fGet(web, {Origin: "https://sololatino.net"});
       const doc = new DOMParser().parseFromString(data, "text/html");
       const posts = doc.getElementsByClassName("card");
       const seccion = this.parseCards(posts);
@@ -123,7 +123,12 @@ export class SoloLatino2 extends SourceBase {
   }
 
   async getFrontPage(after, onError) {
-    const sourceBase = await window.fGet(this.baseUrl, {});
+    const sourceBase = await window.fGet(this.baseUrl, 
+      {
+        "User-Agent": navigator.userAgent,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "es-AR,es;q=0.8,en-US;q=0.9,en;q=0.7"
+      });
     const doc = new DOMParser().parseFromString(sourceBase, "text/html");
     const secciones = doc.getElementsByTagName("section");
     const out = {};
@@ -171,7 +176,7 @@ export class SoloLatino2 extends SourceBase {
   async getSearch(after, onError, query) {
     try {
       const data = await window.fGet(
-        "https://sololatino.net/api/search/suggest?q=" + query, {Accept: "*/*", Referer: "https://sololatino.net"}
+        "https://sololatino.net/api/search/suggest?q=" + query, {Accept: "*/*", Referer: "https://sololatino.net", Origin: "https://sololatino.net"}
       );
       const doc = JSON.parse(data);
       if (doc.length == 0) {
@@ -263,7 +268,13 @@ export class SoloLatino2 extends SourceBase {
 
   async getDescription(after, onError, path) {
     try {
-      const sourceBase = await window.fGet(window.dec(path), {});
+      const sourceBase = await window.fGet(window.dec(path), 
+      {      
+        "User-Agent": navigator.userAgent,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "es-AR,es;q=0.8,en-US;q=0.9,en;q=0.7",
+        "Referer": "https://sololatino.net/"
+      });
       const doc = new DOMParser().parseFromString(sourceBase, "text/html");
       if (doc.getElementsByClassName("badge-movie").length > 0) {
         after(this.parseMovieDescription(doc, path));
@@ -279,7 +290,13 @@ export class SoloLatino2 extends SourceBase {
 
   async getLinks(after, onError, path) {
     try {
-      let result = await window.fGet(dec(path));
+      let result = await window.fGet(dec(path),
+      {
+        "User-Agent": navigator.userAgent,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "es-AR,es;q=0.8,en-US;q=0.9,en;q=0.7",
+        "Referer": "https://sololatino.net/"
+      });
       let linkpage = window.getAllMatches(
               /data-server-url="([^"]+)/gm,
               result,
@@ -287,7 +304,7 @@ export class SoloLatino2 extends SourceBase {
       let links = [];
       for (let i = 0; i < linkpage.length; i++) {
         try {
-          result = await window.fGet(linkpage[i][1], { Referer: this.baseUrl });
+          result = await window.fGet(linkpage[i][1], { Referer: this.baseUrl, Origin: "https://sololatino.net"});
           links = links.concat(await this.parseLinks(result, linkpage[i][1]));
         } catch (e) {}
       }
@@ -299,8 +316,8 @@ export class SoloLatino2 extends SourceBase {
         );
         for (let i = 0; i < linkpage.length; i++) {
           try {
-            const nurl = JSON.parse(await window.fGet(`https://sololatino.net/api/player-url/${linkpage[i][2]}/${linkpage[i][1]}`, { Referer: this.baseUrl, Cookies: await this.getCookies(),}));
-            result = await window.fGet(nurl.url, { Referer: this.baseUrl })
+            const nurl = JSON.parse(await window.fGet(`https://sololatino.net/api/player-url/${linkpage[i][2]}/${linkpage[i][1]}`, {Origin: "https://sololatino.net", Referer: this.baseUrl, Cookies: await this.getCookies(),}));
+            result = await window.fGet(nurl.url, { Referer: this.baseUrl, Origin: "https://sololatino.net"})
             links = links.concat(await this.parseLinks(result, nurl.url));
           } catch (e) {}
         }
@@ -313,13 +330,19 @@ export class SoloLatino2 extends SourceBase {
             //const [header, data] = generarHeaders(linkpage[i][1]);
             //const cookies = await this.getCookies();
             //const cft = window.getFirstMatch(/XSRF-TOKEN=(\S+?);/gm, cookies);
-            const nurl = JSON.parse(await window.fPost("https://sololatino.net/api/player-url", {
+            const nurl = JSON.parse(await window.fPost("https://sololatino.net/api/player-url", 
+              {
+              "User-Agent": navigator.userAgent,
               "Accept": "application/json",
+              "Accept-Language": "es-AR,es;q=0.8,en-US;q=0.8,en;q=0.7",
               "Content-Type": "application/json",
+              "X-XSRF-TOKEN": encodeURI(linkpage[i][1]), 
+              "X-SL-Render": await X_SL_Render(linkpage[i][1]),
               "Origin": "https://sololatino.net",
-              "Accept-Language": "en-US",
-              "User-Agent": navigator.userAgent}, {t:linkpage[i][1]}));            
-            result = await window.fGet(nurl.url, { Referer: this.baseUrl });
+              }, {t:linkpage[i][1]}));
+
+            
+            result = await window.fGet(nurl.url, {"User-Agent": navigator.userAgent, Referer: "https://sololatino.net", "Accept-Language": "en-US", Origin: "https://sololatino.net"});
             links = links.concat(await this.parseLinks(result, nurl.url));
           } catch (e) {}
         }
@@ -485,12 +508,6 @@ function dcl3(edata) {
   return jdata.link;
 }
 
-async function sha256(str) {
-    const buf = new TextEncoder().encode(str);
-    const hash = await crypto.subtle.digest('SHA-256', buf);
-    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
 async function decryptSingleAES(encryptedBase64, aesKey) {
     try {
         const raw = Uint8Array.from(atob(encryptedBase64), c => c.charCodeAt(0));
@@ -579,5 +596,187 @@ function dcl(
 
   return decryptedStr;
 }
+
+function sha256(message) {
+
+    // Rotación de bits hacia la derecha
+    function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+    }
+
+    const POW = Math.pow;
+    const TWO_32 = POW(2, 32);
+
+    let hash = [];
+    let constants = [];
+
+    const messageLength = message.length;
+    const originalBitLength = messageLength * 8;
+
+    // Inicialización de las tablas SHA-256
+    let primeCount = constants.length;
+    const composite = {};
+
+    for (let candidate = 2; primeCount < 64; candidate++) {
+
+        if (!composite[candidate]) {
+
+            // Marcar múltiplos del número primo
+            for (let multiple = 0; multiple < 313; multiple += candidate) {
+                composite[multiple] = candidate;
+            }
+
+            // Raíz cuadrada: primeros 32 bits fraccionarios
+            hash[primeCount] =
+                (POW(candidate, 0.5) * TWO_32) | 0;
+
+            // Raíz cúbica: primeros 32 bits fraccionarios
+            constants[primeCount] =
+                (POW(candidate, 1 / 3) * TWO_32) | 0;
+
+            primeCount++;
+        }
+    }
+
+    // Agregar bit de terminación
+    message += "\x80";
+
+    // Rellenar hasta alcanzar 56 bytes módulo 64
+    while (message.length % 64 !== 56) {
+        message += "\x00";
+    }
+
+    // Convertir el mensaje a palabras de 32 bits
+    let words = [];
+
+    for (let i = 0; i < message.length; i++) {
+
+        const charCode = message.charCodeAt(i);
+
+        // Esta implementación solamente admite caracteres de 8 bits
+        if (charCode >> 8) {
+            return "";
+        }
+
+        words[i >> 2] |=
+            charCode << ((3 - (i % 4)) * 8);
+    }
+
+    // Agregar longitud original del mensaje (64 bits)
+    words[words.length] = originalBitLength / TWO_32 | 0;
+    words[words.length] = originalBitLength;
+
+    // Procesar bloques de 512 bits
+    for (let offset = 0; offset < words.length;) {
+
+        const block = words.slice(offset, offset += 16);
+
+        const previousHash = hash;
+
+        hash = hash.slice(0, 8);
+
+        // 64 rondas de compresión SHA-256
+        for (let i = 0; i < 64; i++) {
+
+            const word15 = block[i - 15];
+            const word2 = block[i - 2];
+
+            const a = hash[0];
+            const e = hash[4];
+
+            // Función Sigma 1
+            const sigma1 =
+                rightRotate(e, 6) ^
+                rightRotate(e, 11) ^
+                rightRotate(e, 25);
+
+            // Función de elección
+            const choice =
+                (e & hash[5]) ^
+                (~e & hash[6]);
+
+            // Expandir palabra del bloque
+            const expandedWord =
+                i < 16
+                    ? block[i]
+                    : (
+                        block[i - 16] +
+                        (
+                            rightRotate(word15, 7) ^
+                            rightRotate(word15, 18) ^
+                            (word15 >>> 3)
+                        ) +
+                        block[i - 7] +
+                        (
+                            rightRotate(word2, 17) ^
+                            rightRotate(word2, 19) ^
+                            (word2 >>> 10)
+                        )
+                    ) | 0;
+
+            block[i] = expandedWord;
+
+            // Primer valor temporal
+            const temp1 =
+                hash[7] +
+                sigma1 +
+                choice +
+                constants[i] +
+                expandedWord;
+
+            // Función Sigma 0
+            const sigma0 =
+                rightRotate(a, 2) ^
+                rightRotate(a, 13) ^
+                rightRotate(a, 22);
+
+            // Función de mayoría
+            const majority =
+                (a & hash[1]) ^
+                (a & hash[2]) ^
+                (hash[1] & hash[2]);
+
+            // Segundo valor temporal
+            const temp2 = sigma0 + majority;
+
+            // Actualizar estado
+            hash = [
+                (temp1 + temp2) | 0
+            ].concat(hash);
+
+            hash[4] = (hash[4] + temp1) | 0;
+        }
+
+        // Sumar el resultado del bloque al estado anterior
+        for (let i = 0; i < 8; i++) {
+            hash[i] = (hash[i] + previousHash[i]) | 0;
+        }
+    }
+
+    // Convertir resultado a hexadecimal
+    let result = "";
+
+    for (let i = 0; i < 8; i++) {
+
+        for (let j = 3; j >= 0; j--) {
+
+            const byte = (hash[i] >> (j * 8)) & 255;
+
+            result +=
+                (byte < 16 ? "0" : "") +
+                byte.toString(16);
+        }
+    }
+
+    return result;
+}
+
+
+async function X_SL_Render(t) {
+  if (!t || typeof t !== "string") return "";
+  var s = Math.floor((Date.now() + (window._slOff || 0)) / 60000);
+  return sha256(t + ":" + s + ":sololatino_render_shield_2026").substring(0, 16)
+}
+
 
 function generarHeaders(_0x1b){const _0x4a={a:window.dec("QWNjZXB0"),b:window.dec("YXBwbGljYXRpb24vanNvbg=="),c:window.dec("Q29udGVudC1UeXBl"),d:window.dec("WC1YU1JGLVRPS0VO"),e:window.dec("Q29va2ll"),f:window.dec("WFNSRi1UT0tFTj0="),g:window.dec("c29sb2xhdGlub25ldC1zZXNzaW9uPQ==")},_0x2c=encodeURIComponent(_0x1b);return[{[_0x4a.a]:_0x4a.b,[_0x4a.c]:_0x4a.b,[_0x4a.d]:_0x1b,[_0x4a.e]:`${_0x4a.f}${_0x2c}; ${_0x4a.g}${_0x2c}`},{t:_0x1b}];}
