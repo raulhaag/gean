@@ -21,7 +21,8 @@ export class Vimeos extends VideoServer {
             const rpost = await window.fPost(web, { "User-Agent": window.navigator.userAgent, Referer:web, Origin:"https://vimeos.net", "Content-Type": "application/x-www-form-urlencoded"}, pvalue);
             //const res = window.__unpack(rpost);
             const dlink = window.getFirstMatch(/"url":"(.+?)"/gm, rpost);
-            after({"video": window.serverHost + "m3u8/" + window.enc(dlink) + "/" + window.enc(JSON.stringify({"User-Agent": window.navigator.userAgent, "Referer": urlw.protocol + "//" +urlw.hostname, "origin": urlw.origin}))  + "/maskfile.m3u8", "direct": dlink, "proxy": window.serverHost + "m3u8/" + window.enc(dlink) + "/" + window.enc(JSON.stringify({"User-Agent": window.navigator.userAgent, "Referer": urlw.protocol + "//" +urlw.hostname, "origin": urlw.origin}))  + "/maskfile.m3u8"});
+            const cred = window.getFirstMatch(/"credential":"(.+?)"/gm,rpost);
+            after({"video": window.serverHost + "m3u8/" + window.enc(dlink) + "/" + window.enc(JSON.stringify({"User-Agent": window.navigator.userAgent, "Referer": urlw.protocol + "//" +urlw.hostname, "origin": urlw.origin, "X-XVS-Playback":cred}))  + "/maskfile.m3u8", "direct": dlink, "proxy": window.serverHost + "m3u8/" + window.enc(dlink) + "/" + window.enc(JSON.stringify({"User-Agent": window.navigator.userAgent, "Referer": urlw.protocol + "//" +urlw.hostname, "origin": urlw.origin}))  + "/maskfile.m3u8"});
         }catch(e){
             onError(e);
         }
