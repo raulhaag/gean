@@ -193,3 +193,7 @@ window._file = (url, headers) => {
 window._nextParseInst = async(url)=>{
     /"(.{42})"[^f]+findSourceMapURL,"(.+?)"/g //todo
 }
+
+window.dicUnion = (d1, d2) => {
+    return {...d1, ...d2}
+}
