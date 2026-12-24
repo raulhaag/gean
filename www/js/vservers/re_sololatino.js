@@ -154,24 +154,31 @@ export class SL2_Direct extends VideoServer {
     try {
       const dwvaluse = window.dec(web.replace("sl_direct", "")).split("||");
       const oWeb = dwvaluse[1];
-      const id = dwvaluse[0];
+      const tok = dwvaluse[2];
+      const v = dwvaluse[0];
+      const _qv = dwvaluse[3];
+      const _qt = dwvaluse[4];
       const origin = new URL(oWeb).origin;
+      const basicH = {
+        "User-Agent": navigator.userAgent,
+        "Accept-Language": "es-AR,es;q=0.8,en-US;q=0.9,en;q=0.7",
+        "Accept": "*/*",
+        "Origin": "https://player.pelisserieshoy.com",
+        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+        "Origin": origin
+      }
+
       const ck_p = 
         await window.fPost(
-          origin + "/s.php",
-          { "User-Agent": navigator.userAgent,
-          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-          Origin: origin },
-          `a=click&tok=${dwvaluse[2]}&ts=1&rt=${dwvaluse[3]}&tk=${dwvaluse[4]}`,
+          origin + "/s.php", basicH,
+            `a=click&tok=${tok}&v=${v}&ts=1&rt=${_qv}&tk=${_qt}&ao=${encodeURIComponent("https://sololatino.net")}`
         );
       //console.log(ck_p);
+      
       const link_p = JSON.parse(
         await window.fPost(
-          origin + "/s.php",
-          { "User-Agent": navigator.userAgent,
-          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-          Origin: origin },
-          `a=2&v=${id}&tok=${dwvaluse[2]}&rt=${dwvaluse[3]}&tk=${dwvaluse[4]}`,
+          origin + "/s.php", basicH,
+          `a=2&v=${v}&tok=${tok}&rt=${_qv}&tk=${_qt}&oa=${encodeURIComponent("https://sololatino.net")}`,
         ),
       );
       let link = encodeURIComponent(link_p["u"]) + "&sig=" + link_p["sig"];// + "&src=" + link_p["src"];
