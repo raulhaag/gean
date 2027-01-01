@@ -190,7 +190,7 @@ export class JKAnime extends SourceBase {
 
   async getDescription(after, onError, path, page = 0,) {
     try {
-      const data = await window.fGet(window.dec(path),{"User-Agent": window.navigator.userAgent}, true);
+      const data = await window.fGet(window.dec(path),{}, true);
       const result = data.body;
       if (result.indexOf("error") == 0) {
         onError(result + ": " + window.dec(path));
@@ -200,10 +200,10 @@ export class JKAnime extends SourceBase {
       const id = getFirstMatch(/\/ajax\/episodes\/(.+?)\//gm, result);
       var parser = new DOMParser();
       var doc = parser.parseFromString(result, "text/html");
-      const sname = doc.querySelector(".anime_info > h3:nth-child(2)").innerText;
-      const description = doc.querySelector(".scroll").textContent.trim();
-      const genres = doc.querySelector("div.card:nth-child(3) > div:nth-child(1) > ul:nth-child(1) > li:nth-child(2)").textContent.trim();
-      const image = doc.querySelector(".anime_pic > img:nth-child(1)").getAttribute("src");
+      const sname = window.getFirstMatch(/<title>(.+?) - /gm, result);
+      const description = window.getFirstMatch(/rel="sinopsis">([\s\S]+?)<\/p>/gm, result);
+      const genres = window.getAllMatches(/<a href="https:\/\/jkanime.net\/genero.+?">(.+?)</gm, result);
+      const image = window.getFirstMatch(/"og:image" content="(.+?)"/gm, result);
       const chapters = [];
       let lep = getFirstMatch(/<div id="proxep".+?\/(\d+?)\/"/gm, result);
       if(lep == ""){
