@@ -291,12 +291,13 @@ export class SoloLatino2 extends SourceBase {
             //const [header, data] = generarHeaders(linkpage[i][1]);
             //const cookies = await this.getCookies();
             //const cft = window.getFirstMatch(/XSRF-TOKEN=(\S+?);/gm, cookies);
+            const senderHeader = await this.X_SL_Render(dec(path));
             const nurl = JSON.parse(await window.fPost("https://sololatino.net/api/player-url", window.dicUnion(this.basicH,
               {
               "Accept": "application/json",
               "Content-Type": "application/json",
               "X-XSRF-TOKEN": encodeURI(linkpage[i][1]), 
-              "X-SL-Render": await X_SL_Render(linkpage[i][1]),
+              "X-SL-Render": senderHeader,
               }), {t:linkpage[i][1]}));
 
             
@@ -384,6 +385,14 @@ export class SoloLatino2 extends SourceBase {
     } 
     return links;
   }
+
+ 
+  X_SL_Render = async (web) => {
+  const jsdata = JSON.parse(await fGet("https://sololatino.net/api/render-nonce",
+    window.dicUnion(this.basicH,{"Accept": "application/json", "Referer":web, "Sec-Fetch-Site": "same-origin"})
+  ));
+  return "v2." + jsdata.n + "." + jsdata.e + "." + jsdata.s;
+}
 }
 
 function _qh(s){var h=2166136261>>>0;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return (h>>>0).toString(16);}
@@ -518,10 +527,4 @@ async function dod(link, keyBytes) {
     } catch {
         return null;
     }
-}
-
-async function X_SL_Render(t) {
-  if (!t || typeof t !== "string") return "";
-  var s = Math.floor((Date.now() + (window._slOff || 0)) / 60000);
-  return sha256(t + ":" + s + ":sololatino_render_shield_2026").substring(0, 16)
 }
